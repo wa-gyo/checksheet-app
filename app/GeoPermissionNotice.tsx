@@ -75,7 +75,7 @@ export default function GeoPermissionNotice({ forceDenied = false }: { forceDeni
         type="button"
         onClick={handleRecheck}
         disabled={rechecking}
-        className="w-full min-h-[50px] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-base rounded-xl border-2 border-red-300 disabled:opacity-60"
+        className="w-full min-h-[3.125rem] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-base rounded-xl border-2 border-red-300 disabled:opacity-60"
       >
         {rechecking ? '確認中...' : '許可したので、もう一度確認する'}
       </button>

@@ -6,6 +6,14 @@ import { supabase } from '@/lib/supabase';
 import { checkGeofence, GEOFENCE_MODE, GEOFENCE_RADIUS_M } from '@/lib/geofence';
 import GeoPermissionNotice from './GeoPermissionNotice';
 import {
+  FONT_SCALES,
+  applyFontScale,
+  clearFontScale,
+  loadFontScale,
+  saveFontScale,
+  type FontScaleKey,
+} from '@/lib/fontScale';
+import {
   getBusinessRangeJST,
   getBusinessSlotForDate,
   getAttendanceState,
@@ -127,14 +135,14 @@ function BigDateDisplay({ value, onChange }: { value: string; onChange: (v: stri
             <span className="text-sm font-black text-slate-300">記録日時</span>
             <span className="text-xs font-bold text-sky-200 bg-sky-950 px-2 py-0.5 rounded border border-sky-500">自動</span>
           </div>
-          <span className="text-[26px] sm:text-[30px] font-black text-white tracking-tight font-mono leading-none">
+          <span className="text-[1.625rem] sm:text-[1.875rem] font-black text-white tracking-tight font-mono leading-none">
             {formatDisplayJST(value)}
           </span>
         </div>
         <button
           type="button"
           onClick={handleOpen}
-          className="min-h-[46px] px-4 py-2 bg-blue-700 hover:bg-blue-600 active:bg-blue-800 border-2 border-blue-400 rounded-xl text-sm sm:text-base font-black text-white shadow-md flex items-center gap-1.5 shrink-0"
+          className="min-h-[2.875rem] px-4 py-2 bg-blue-700 hover:bg-blue-600 active:bg-blue-800 border-2 border-blue-400 rounded-xl text-sm sm:text-base font-black text-white shadow-md flex items-center gap-1.5 shrink-0"
         >
           <span>🕒</span>
           <span>変更</span>
@@ -171,7 +179,7 @@ function BigDateDisplay({ value, onChange }: { value: string; onChange: (v: stri
                   // Enter は「この日時で決定する」と同じ（フォームは送信しない）
                   if (e.key === 'Enter' && !e.nativeEvent.isComposing) handleApply(e);
                 }}
-                className="w-full min-h-[56px] py-2 px-3 border-2 border-slate-300 rounded-xl text-xl font-black bg-white text-slate-950 focus:border-blue-600 outline-none text-center shadow-inner"
+                className="w-full min-h-[3.5rem] py-2 px-3 border-2 border-slate-300 rounded-xl text-xl font-black bg-white text-slate-950 focus:border-blue-600 outline-none text-center shadow-inner"
               />
 
               <p className="text-xs text-slate-400 font-bold text-center">
@@ -183,7 +191,7 @@ function BigDateDisplay({ value, onChange }: { value: string; onChange: (v: stri
               <button
                 type="button"
                 onClick={handleApply}
-                className="w-full min-h-[52px] py-2.5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-black text-lg rounded-xl shadow-lg transition-all flex items-center justify-center"
+                className="w-full min-h-[3.25rem] py-2.5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-black text-lg rounded-xl shadow-lg transition-all flex items-center justify-center"
               >
                 この日時で決定する
               </button>
@@ -192,14 +200,14 @@ function BigDateDisplay({ value, onChange }: { value: string; onChange: (v: stri
                 <button
                   type="button"
                   onClick={handleResetNow}
-                  className="min-h-[46px] py-2 bg-slate-800 hover:bg-slate-700 text-emerald-300 border-2 border-emerald-500 font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center text-center leading-tight px-1"
+                  className="min-h-[2.875rem] py-2 bg-slate-800 hover:bg-slate-700 text-emerald-300 border-2 border-emerald-500 font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center text-center leading-tight px-1"
                 >
                   ⚡ 現在時刻に戻す
                 </button>
                 <button
                   type="button"
                   onClick={handleCloseModal}
-                  className="min-h-[46px] py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 border-2 border-slate-600 font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center"
+                  className="min-h-[2.875rem] py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 border-2 border-slate-600 font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center"
                 >
                   キャンセル
                 </button>
@@ -247,7 +255,7 @@ function TempInputRow({
         <button
           type="button"
           onClick={() => onChange(String(base))}
-          className="col-span-2 min-h-[50px] py-2 px-2 bg-blue-700 hover:bg-blue-600 active:bg-blue-800 text-white font-black text-base sm:text-lg rounded-xl shadow border-2 border-blue-400 flex items-center justify-center gap-1 leading-tight"
+          className="col-span-2 min-h-[3.125rem] py-2 px-2 bg-blue-700 hover:bg-blue-600 active:bg-blue-800 text-white font-black text-base sm:text-lg rounded-xl shadow border-2 border-blue-400 flex items-center justify-center gap-1 leading-tight"
         >
           <span>目安</span>
           <span>{base > 0 ? `+${base}` : base}℃</span>
@@ -255,7 +263,7 @@ function TempInputRow({
         <button
           type="button"
           onClick={() => onChange(adjustTempValue(value, -1, base))}
-          className="min-h-[50px] py-2 px-1 bg-blue-900/80 hover:bg-blue-800 active:bg-blue-950 text-white font-black text-base rounded-xl border-2 border-blue-500 flex items-center justify-center gap-0.5 shadow-sm"
+          className="min-h-[3.125rem] py-2 px-1 bg-blue-900/80 hover:bg-blue-800 active:bg-blue-950 text-white font-black text-base rounded-xl border-2 border-blue-500 flex items-center justify-center gap-0.5 shadow-sm"
           title="温度を下げる（冷やす）"
         >
           <span className="text-xl text-sky-300 font-black">↓</span>
@@ -264,7 +272,7 @@ function TempInputRow({
         <button
           type="button"
           onClick={() => onChange(adjustTempValue(value, +1, base))}
-          className="min-h-[50px] py-2 px-1 bg-blue-900/80 hover:bg-blue-800 active:bg-blue-950 text-white font-black text-base rounded-xl border-2 border-blue-500 flex items-center justify-center gap-0.5 shadow-sm"
+          className="min-h-[3.125rem] py-2 px-1 bg-blue-900/80 hover:bg-blue-800 active:bg-blue-950 text-white font-black text-base rounded-xl border-2 border-blue-500 flex items-center justify-center gap-0.5 shadow-sm"
           title="温度を上げる（暖める）"
         >
           <span className="text-xl text-sky-300 font-black">↑</span>
@@ -280,7 +288,7 @@ function TempInputRow({
           required
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className={`w-full min-h-[62px] py-2 text-3xl font-black px-4 pr-16 border-2 rounded-xl transition-colors font-mono ${
+          className={`w-full min-h-[3.875rem] py-2 text-3xl font-black px-4 pr-16 border-2 rounded-xl transition-colors font-mono ${
             !valid
               ? 'border-red-500 bg-red-100 text-red-950'
               : 'border-slate-300 bg-white text-slate-950 focus:border-blue-600'
@@ -316,6 +324,11 @@ function ChecksheetForm() {
   const [activeTab, setActiveTab] = useState<TabType>(() => normalizeTab(initialParam));
   const [submitting, setSubmitting] = useState(false);
   const [geoChecking, setGeoChecking] = useState(false);
+  // 文字サイズ（端末ごとに記憶）
+  const [fontScale, setFontScale] = useState<FontScaleKey>(() =>
+    typeof window === 'undefined' ? 'standard' : loadFontScale()
+  );
+  const [fontPanelOpen, setFontPanelOpen] = useState(false);
   // 送信時に位置情報が「許可しない」だった（許可状態を取得できない端末向けの案内表示用）
   const [geoDenied, setGeoDenied] = useState(false);
   // 送信前の確認中（通信待ち）も二重送信を防ぐ
@@ -514,6 +527,17 @@ function ChecksheetForm() {
   useEffect(() => {
     settlingRef.current = isSettlingPastAlcohol;
   }, [isSettlingPastAlcohol]);
+
+  // 文字サイズを画面全体に反映（管理画面など他の画面へ移ったら元に戻す）
+  useEffect(() => {
+    applyFontScale(fontScale);
+    return () => clearFontScale();
+  }, [fontScale]);
+
+  const chooseFontScale = (key: FontScaleKey) => {
+    setFontScale(key);
+    saveFontScale(key);
+  };
 
   // 「自動」の記録日時を現在時刻に追従させる（ページを開いたままでも、送信時の時刻で記録されるように）
   useEffect(() => {
@@ -1744,14 +1768,57 @@ function ChecksheetForm() {
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      <header className="bg-black text-white p-4 shadow-2xl sticky top-0 z-30 border-b-2 border-slate-800">
-        <h1 className="text-xl sm:text-2xl font-black text-center tracking-wider text-white">
+      {/* 見出しとタブは一緒に画面上部に固定（文字サイズを変えても重ならない） */}
+      <div className="sticky top-0 z-30 shadow-2xl">
+      <header className="bg-black text-white px-4 py-3 border-b-2 border-slate-800 flex items-center justify-between gap-2">
+        <h1 className="min-w-0 text-[min(1.125rem,17px)] sm:text-2xl font-black text-white leading-tight whitespace-nowrap overflow-hidden text-ellipsis">
           業務管理チェックシート
         </h1>
+        <button
+          type="button"
+          onClick={() => setFontPanelOpen((v) => !v)}
+          aria-expanded={fontPanelOpen}
+          className={`shrink-0 min-h-[44px] px-2.5 py-1 rounded-xl border-2 font-black flex flex-col items-center justify-center leading-none ${
+            fontPanelOpen ? 'bg-amber-400 text-black border-amber-200' : 'bg-slate-800 text-white border-slate-500'
+          }`}
+        >
+          <span className="text-[18px] leading-none">あ</span>
+          <span className="text-[10px] mt-0.5 whitespace-nowrap">文字サイズ</span>
+        </button>
       </header>
 
+      {fontPanelOpen && (
+        <div className="bg-slate-950 border-b-2 border-amber-400 px-3 py-3 space-y-2">
+          <p className="text-sm font-black text-amber-300 text-center">見やすい文字の大きさを選んでください</p>
+          <div className="grid grid-cols-4 gap-2 max-w-xl mx-auto">
+            {FONT_SCALES.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => chooseFontScale(f.key)}
+                aria-pressed={fontScale === f.key}
+                className={`min-h-[4rem] rounded-xl border-2 font-black flex flex-col items-center justify-center gap-0.5 ${
+                  fontScale === f.key ? 'bg-blue-600 text-white border-blue-300' : 'bg-slate-800 text-white border-slate-600'
+                }`}
+              >
+                {/* 選んだ時の大きさの見本 */}
+                <span className="leading-none" style={{ fontSize: `${20 * f.scale}px` }}>あ</span>
+                <span className="text-xs">{f.label}</span>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setFontPanelOpen(false)}
+            className="w-full max-w-xl mx-auto block min-h-[2.75rem] rounded-xl bg-slate-800 text-slate-200 border border-slate-600 font-black text-sm"
+          >
+            閉じる
+          </button>
+        </div>
+      )}
+
       {/* タブナビゲーション */}
-      <div className="bg-slate-900 border-b-2 border-slate-800 sticky top-[65px] z-20 overflow-x-auto shadow-md">
+      <div className="bg-slate-900 border-b-2 border-slate-800 overflow-x-auto shadow-md">
         <div className="flex px-2 py-2.5 gap-2 min-w-max">
           {[
             { key: 'alcohol', label: '📋 基本チェック' },
@@ -1767,7 +1834,7 @@ function ChecksheetForm() {
               id={`tab-btn-${tab.key}`}
               type="button"
               onClick={() => changeTab(tab.key as TabType)}
-              className={`min-h-[48px] px-4 py-2 text-sm sm:text-base font-black rounded-xl transition-all flex items-center justify-center border-2 ${
+              className={`min-h-[3rem] px-4 py-2 text-sm sm:text-base font-black rounded-xl transition-all flex items-center justify-center border-2 ${
                 activeTab === tab.key
                   ? 'bg-blue-600 text-white border-blue-400 shadow-lg scale-[1.02]'
                   : 'bg-slate-900 text-white hover:bg-slate-800 border-slate-700'
@@ -1777,6 +1844,7 @@ function ChecksheetForm() {
             </button>
           ))}
         </div>
+      </div>
       </div>
 
       <div
@@ -1806,7 +1874,7 @@ function ChecksheetForm() {
             <button
               type="button"
               onClick={() => setDialogError('')}
-              className="mt-1 px-8 min-h-[44px] py-1.5 bg-red-600 hover:bg-red-500 text-white font-black rounded-xl text-sm shadow flex items-center justify-center border-2 border-red-400"
+              className="mt-1 px-8 min-h-[2.75rem] py-1.5 bg-red-600 hover:bg-red-500 text-white font-black rounded-xl text-sm shadow flex items-center justify-center border-2 border-red-400"
             >
               閉じる
             </button>
@@ -1826,7 +1894,7 @@ function ChecksheetForm() {
               value={staffName}
               onChange={(e) => setStaffName(e.target.value)}
               placeholder="お名前を入力（例：山田 太郎）"
-              className="w-full text-xl font-black min-h-[58px] py-2 px-4 border-2 border-slate-300 bg-white text-slate-950 rounded-xl focus:border-blue-600 outline-none placeholder-slate-400 shadow-inner"
+              className="w-full text-xl font-black min-h-[3.625rem] py-2 px-4 border-2 border-slate-300 bg-white text-slate-950 rounded-xl focus:border-blue-600 outline-none placeholder-slate-400 shadow-inner"
             />
             <datalist id="staffList">
               {staffHistory.map((name, i) => (
@@ -1874,7 +1942,7 @@ function ChecksheetForm() {
                       value={settleReason}
                       onChange={(e) => setSettleReason(e.target.value)}
                       placeholder="例：退勤時に記録を忘れた"
-                      className="w-full min-h-[52px] px-3 text-base font-bold rounded-xl border-2 border-amber-400 bg-white text-slate-950"
+                      className="w-full min-h-[3.25rem] px-3 text-[max(16px,1.125rem)] font-bold rounded-xl border-2 border-amber-400 bg-white text-slate-950"
                     />
                   </div>
                 </div>
@@ -1893,7 +1961,7 @@ function ChecksheetForm() {
                   <button
                     type="button"
                     onClick={() => handleSwitchAlcoholMode('start')}
-                    className={`min-h-[58px] py-2 px-2 text-xl sm:text-2xl font-black rounded-xl transition-all flex items-center justify-center text-center leading-tight tracking-wider ${
+                    className={`min-h-[3.625rem] py-2 px-2 text-xl sm:text-2xl font-black rounded-xl transition-all flex items-center justify-center text-center leading-tight tracking-wider ${
                       alcoholMode === 'start'
                         ? 'bg-blue-600 text-white shadow-md border-2 border-blue-300'
                         : 'text-slate-300 hover:text-white'
@@ -1904,7 +1972,7 @@ function ChecksheetForm() {
                   <button
                     type="button"
                     onClick={() => handleSwitchAlcoholMode('finish')}
-                    className={`min-h-[58px] py-2 px-2 text-xl sm:text-2xl font-black rounded-xl transition-all flex items-center justify-center text-center leading-tight tracking-wider ${
+                    className={`min-h-[3.625rem] py-2 px-2 text-xl sm:text-2xl font-black rounded-xl transition-all flex items-center justify-center text-center leading-tight tracking-wider ${
                       alcoholMode === 'finish'
                         ? 'bg-blue-600 text-white shadow-md border-2 border-blue-300'
                         : 'text-slate-300 hover:text-white'
@@ -1927,7 +1995,7 @@ function ChecksheetForm() {
                     <select
                       value={checkerType}
                       onChange={(e) => setCheckerType(e.target.value)}
-                      className="w-full min-h-[54px] py-2 px-4 border-2 border-slate-300 rounded-xl text-lg font-black bg-white text-slate-950 outline-none focus:border-blue-600 shadow-inner"
+                      className="w-full min-h-[3.375rem] py-2 px-4 border-2 border-slate-300 rounded-xl text-[max(16px,1.125rem)] font-black bg-white text-slate-950 outline-none focus:border-blue-600 shadow-inner"
                     >
                       {currentCheckerOptions.map((c) => (
                         <option key={c} value={c}>{c}</option>
@@ -1940,7 +2008,7 @@ function ChecksheetForm() {
                         placeholder="確認者の名前を入力"
                         value={customChecker}
                         onChange={(e) => setCustomChecker(e.target.value)}
-                        className="w-full min-h-[54px] py-2 px-4 border-2 border-slate-300 bg-white rounded-xl text-lg font-black text-slate-950 shadow-inner"
+                        className="w-full min-h-[3.375rem] py-2 px-4 border-2 border-slate-300 bg-white rounded-xl text-[max(16px,1.125rem)] font-black text-slate-950 shadow-inner"
                         required
                       />
                     )}
@@ -1963,12 +2031,12 @@ function ChecksheetForm() {
                       required
                       value={alcoholVal}
                       onChange={(e) => setAlcoholVal(e.target.value)}
-                      className="w-full text-4xl sm:text-5xl font-black min-h-[68px] py-1 px-3 border-2 border-slate-300 rounded-xl text-center bg-white text-slate-950 shadow-inner font-mono focus:border-blue-600"
+                      className="w-full text-4xl sm:text-5xl font-black min-h-[4.25rem] py-1 px-3 border-2 border-slate-300 rounded-xl text-center bg-white text-slate-950 shadow-inner font-mono focus:border-blue-600"
                     />
                     <button
                       type="button"
                       onClick={() => setAlcoholVal('0.00')}
-                      className="min-h-[68px] px-4 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black rounded-xl shadow-lg whitespace-nowrap flex flex-col items-center justify-center border-2 border-emerald-300 shrink-0"
+                      className="min-h-[4.25rem] px-4 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black rounded-xl shadow-lg whitespace-nowrap flex flex-col items-center justify-center border-2 border-emerald-300 shrink-0"
                     >
                       <span className="text-xs">一発入力</span>
                       <span className="text-2xl mt-0.5 font-mono">0.00</span>
@@ -2010,7 +2078,7 @@ function ChecksheetForm() {
                     value={alcoholNotes}
                     onChange={(e) => setAlcoholNotes(e.target.value)}
                     placeholder="0.15以上の場合や連絡事項があれば記入"
-                    className="w-full p-3.5 text-base border-2 border-slate-300 bg-white text-slate-950 rounded-xl focus:border-blue-600 shadow-inner"
+                    className="w-full p-3.5 text-[max(16px,1.125rem)] border-2 border-slate-300 bg-white text-slate-950 rounded-xl focus:border-blue-600 shadow-inner"
                   />
                 </div>
               </div>
@@ -2039,7 +2107,7 @@ function ChecksheetForm() {
                       <button
                         type="button"
                         onClick={() => setBasicHealthStatus('良')}
-                        className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                        className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                           basicHealthStatus === '良'
                             ? 'bg-emerald-600 text-white border-emerald-300 shadow-lg scale-[1.02]'
                             : 'bg-blue-900/90 text-white border-blue-500 hover:bg-blue-800'
@@ -2050,7 +2118,7 @@ function ChecksheetForm() {
                       <button
                         type="button"
                         onClick={() => setBasicHealthStatus('否')}
-                        className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                        className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                           basicHealthStatus === '否'
                             ? 'bg-red-600 text-white border-red-300 shadow-lg scale-[1.02]'
                             : 'bg-blue-900/90 text-white border-blue-500 hover:bg-blue-800'
@@ -2079,7 +2147,7 @@ function ChecksheetForm() {
                       <button
                         type="button"
                         onClick={() => setHandHygieneStatus('良')}
-                        className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                        className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                           handHygieneStatus === '良'
                             ? 'bg-emerald-600 text-white border-emerald-300 shadow-lg scale-[1.02]'
                             : 'bg-blue-900/90 text-white border-blue-500 hover:bg-blue-800'
@@ -2090,7 +2158,7 @@ function ChecksheetForm() {
                       <button
                         type="button"
                         onClick={() => setHandHygieneStatus('否')}
-                        className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                        className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                           handHygieneStatus === '否'
                             ? 'bg-red-600 text-white border-red-300 shadow-lg scale-[1.02]'
                             : 'bg-blue-900/90 text-white border-blue-500 hover:bg-blue-800'
@@ -2116,7 +2184,7 @@ function ChecksheetForm() {
                 <button
                   type="button"
                   onClick={() => setDriveMode('start')}
-                  className={`min-h-[58px] py-2 px-2 text-xl sm:text-2xl font-black rounded-xl transition-all flex items-center justify-center text-center leading-tight tracking-wider ${
+                  className={`min-h-[3.625rem] py-2 px-2 text-xl sm:text-2xl font-black rounded-xl transition-all flex items-center justify-center text-center leading-tight tracking-wider ${
                     driveMode === 'start'
                       ? 'bg-blue-600 text-white shadow-md border-2 border-blue-300'
                       : 'text-slate-300 hover:text-white'
@@ -2130,7 +2198,7 @@ function ChecksheetForm() {
                     setDriveMode('finish');
                     fetchActiveDrives();
                   }}
-                  className={`min-h-[58px] py-2 px-2 text-xl sm:text-2xl font-black rounded-xl transition-all flex items-center justify-center text-center leading-tight tracking-wider ${
+                  className={`min-h-[3.625rem] py-2 px-2 text-xl sm:text-2xl font-black rounded-xl transition-all flex items-center justify-center text-center leading-tight tracking-wider ${
                     driveMode === 'finish'
                       ? 'bg-blue-600 text-white shadow-md border-2 border-blue-300'
                       : 'text-slate-300 hover:text-white'
@@ -2150,7 +2218,7 @@ function ChecksheetForm() {
                       <select
                         value={vehicle}
                         onChange={(e) => setVehicle(e.target.value)}
-                        className="w-full min-h-[54px] py-2 px-4 border-2 border-slate-300 rounded-xl text-lg font-black bg-white text-slate-950 focus:border-blue-600 shadow-inner"
+                        className="w-full min-h-[3.375rem] py-2 px-4 border-2 border-slate-300 rounded-xl text-[max(16px,1.125rem)] font-black bg-white text-slate-950 focus:border-blue-600 shadow-inner"
                       >
                         {VEHICLE_OPTIONS.map((v) => (
                           <option key={v} value={v}>{v}</option>
@@ -2163,7 +2231,7 @@ function ChecksheetForm() {
                           placeholder="車両名を入力"
                           value={customVehicle}
                           onChange={(e) => setCustomVehicle(e.target.value)}
-                          className="w-full min-h-[54px] py-2 px-4 border-2 border-slate-300 bg-white rounded-xl text-lg font-black text-slate-950 shadow-inner"
+                          className="w-full min-h-[3.375rem] py-2 px-4 border-2 border-slate-300 bg-white rounded-xl text-[max(16px,1.125rem)] font-black text-slate-950 shadow-inner"
                           required
                         />
                       )}
@@ -2178,7 +2246,7 @@ function ChecksheetForm() {
                       <select
                         value={destination}
                         onChange={(e) => setDestination(e.target.value)}
-                        className="w-full min-h-[54px] py-2 px-4 border-2 border-slate-300 rounded-xl text-lg font-black bg-white text-slate-950 focus:border-blue-600 shadow-inner"
+                        className="w-full min-h-[3.375rem] py-2 px-4 border-2 border-slate-300 rounded-xl text-[max(16px,1.125rem)] font-black bg-white text-slate-950 focus:border-blue-600 shadow-inner"
                       >
                         {DESTINATION_OPTIONS.map((d) => (
                           <option key={d} value={d}>{d}</option>
@@ -2191,7 +2259,7 @@ function ChecksheetForm() {
                           placeholder="行先を入力"
                           value={customDestination}
                           onChange={(e) => setCustomDestination(e.target.value)}
-                          className="w-full min-h-[54px] py-2 px-4 border-2 border-slate-300 bg-white rounded-xl text-lg font-black text-slate-950 shadow-inner"
+                          className="w-full min-h-[3.375rem] py-2 px-4 border-2 border-slate-300 bg-white rounded-xl text-[max(16px,1.125rem)] font-black text-slate-950 shadow-inner"
                           required
                         />
                       )}
@@ -2204,7 +2272,7 @@ function ChecksheetForm() {
                       type="text"
                       value={passenger}
                       onChange={(e) => setPassenger(e.target.value)}
-                      className="w-full min-h-[52px] py-2 px-4 border-2 border-slate-300 bg-white text-slate-950 rounded-xl text-base font-bold focus:border-blue-600 shadow-inner"
+                      className="w-full min-h-[3.25rem] py-2 px-4 border-2 border-slate-300 bg-white text-slate-950 rounded-xl text-[max(16px,1.125rem)] font-bold focus:border-blue-600 shadow-inner"
                     />
                   </div>
 
@@ -2224,7 +2292,7 @@ function ChecksheetForm() {
                       required
                       value={startMeter}
                       onChange={(e) => setStartMeter(e.target.value)}
-                      className={`w-full min-h-[64px] py-2 px-4 text-3xl font-black border-2 rounded-xl font-mono shadow-inner ${
+                      className={`w-full min-h-[4rem] py-2 px-4 text-3xl font-black border-2 rounded-xl font-mono shadow-inner ${
                         isStartMeterDecreased || isStartMeterDigitError
                           ? 'border-red-500 bg-red-100 text-red-950'
                           : isStartMeterGapLarge
@@ -2294,7 +2362,7 @@ function ChecksheetForm() {
                           <select
                             value={selectedDriveId}
                             onChange={(e) => setSelectedDriveId(e.target.value)}
-                            className="w-full min-h-[58px] py-2 px-3 border-4 border-red-500 bg-red-100 text-slate-950 rounded-2xl text-base sm:text-xl font-black shadow-xl outline-none focus:ring-4 focus:ring-red-300"
+                            className="w-full min-h-[3.625rem] py-2 px-3 border-4 border-red-500 bg-red-100 text-slate-950 rounded-2xl text-base sm:text-xl font-black shadow-xl outline-none focus:ring-4 focus:ring-red-300"
                           >
                             {activeDrives.map((d) => {
                               const isMine = isNameMatch(d.staff_name, staffName);
@@ -2329,7 +2397,7 @@ function ChecksheetForm() {
                           required
                           value={endMeter}
                           onChange={(e) => setEndMeter(e.target.value)}
-                          className={`w-full min-h-[64px] py-2 px-4 text-3xl font-black border-2 rounded-xl font-mono shadow-inner ${
+                          className={`w-full min-h-[4rem] py-2 px-4 text-3xl font-black border-2 rounded-xl font-mono shadow-inner ${
                             isMeterInvalid
                               ? 'border-red-500 bg-red-100 text-red-950'
                               : 'border-slate-300 bg-white text-slate-950 focus:border-blue-600'
@@ -2358,7 +2426,7 @@ function ChecksheetForm() {
                           inputMode="decimal"
                           value={refuelLiters}
                           onChange={(e) => setRefuelLiters(e.target.value)}
-                          className="w-full min-h-[54px] py-2 px-4 text-2xl font-black border-2 border-slate-300 bg-white text-slate-950 rounded-xl focus:border-blue-600 shadow-inner"
+                          className="w-full min-h-[3.375rem] py-2 px-4 text-2xl font-black border-2 border-slate-300 bg-white text-slate-950 rounded-xl focus:border-blue-600 shadow-inner"
                         />
                       </div>
 
@@ -2369,7 +2437,7 @@ function ChecksheetForm() {
                           value={driveNotes}
                           onChange={(e) => setDriveNotes(e.target.value)}
                           placeholder="異常や連絡事項があれば記入"
-                          className="w-full p-3.5 text-base border-2 border-slate-300 bg-white text-slate-950 rounded-xl focus:border-blue-600 shadow-inner"
+                          className="w-full p-3.5 text-[max(16px,1.125rem)] border-2 border-slate-300 bg-white text-slate-950 rounded-xl focus:border-blue-600 shadow-inner"
                         />
                       </div>
                     </div>
@@ -2402,7 +2470,7 @@ function ChecksheetForm() {
                       key={btn.val}
                       type="button"
                       onClick={() => setHealthStatus(btn.val)}
-                      className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                      className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                         healthStatus === btn.val
                           ? btn.val === '良'
                             ? 'bg-emerald-600 text-white border-emerald-300 shadow-lg scale-[1.02]'
@@ -2429,7 +2497,7 @@ function ChecksheetForm() {
                       key={btn.val}
                       type="button"
                       onClick={() => setHandWashing(btn.val)}
-                      className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                      className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                         handWashing === btn.val
                           ? btn.val === '実施済み'
                             ? 'bg-blue-600 text-white border-blue-300 shadow-lg scale-[1.02]'
@@ -2464,7 +2532,7 @@ function ChecksheetForm() {
                         key={btn.val}
                         type="button"
                         onClick={() => item.setter(btn.val)}
-                        className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                        className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                           item.val === btn.val
                             ? btn.val === 'よい'
                               ? 'bg-emerald-600 text-white border-emerald-300 shadow-lg scale-[1.02]'
@@ -2494,7 +2562,7 @@ function ChecksheetForm() {
                   value={fishNotes}
                   onChange={(e) => setFishNotes(e.target.value)}
                   placeholder="悪い・否の場合は内容と指示内容を必ず記入"
-                  className={`w-full p-3.5 text-base border-2 rounded-xl bg-white text-slate-950 shadow-inner ${
+                  className={`w-full p-3.5 text-[max(16px,1.125rem)] border-2 rounded-xl bg-white text-slate-950 shadow-inner ${
                     (healthStatus === '否' || handWashing === '未実施' || productCheck === 'わるい' || fishWashing === 'わるい' || workTemp === 'わるい' || facilityHygiene === 'わるい' || toolsHygiene === 'わるい') && !fishNotes.trim()
                       ? 'border-red-500 bg-red-100'
                       : 'border-slate-300 focus:border-blue-600'
@@ -2526,7 +2594,7 @@ function ChecksheetForm() {
                   <select
                     value={kowariItemType}
                     onChange={(e) => setKowariItemType(e.target.value)}
-                    className="w-full min-h-[54px] py-2 px-4 border-2 border-slate-300 rounded-xl text-lg font-black bg-white text-slate-950 outline-none focus:border-blue-600 shadow-inner"
+                    className="w-full min-h-[3.375rem] py-2 px-4 border-2 border-slate-300 rounded-xl text-[max(16px,1.125rem)] font-black bg-white text-slate-950 outline-none focus:border-blue-600 shadow-inner"
                   >
                     {KOWARI_ITEM_OPTIONS.map((item) => (
                       <option key={item} value={item}>{item}</option>
@@ -2541,7 +2609,7 @@ function ChecksheetForm() {
                         placeholder="品名・作業内容を入力（例：ホタテ、いくら 等）"
                         value={customKowariItem}
                         onChange={(e) => setCustomKowariItem(e.target.value)}
-                        className="w-full min-h-[54px] py-2 px-4 border-2 border-slate-300 bg-white rounded-xl text-lg font-black text-slate-950 outline-none shadow-inner"
+                        className="w-full min-h-[3.375rem] py-2 px-4 border-2 border-slate-300 bg-white rounded-xl text-[max(16px,1.125rem)] font-black text-slate-950 outline-none shadow-inner"
                         required
                       />
                     </div>
@@ -2563,7 +2631,7 @@ function ChecksheetForm() {
                       key={btn.val}
                       type="button"
                       onClick={() => setKowariHealthStatus(btn.val)}
-                      className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                      className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                         kowariHealthStatus === btn.val
                           ? btn.val === '良'
                             ? 'bg-emerald-600 text-white border-emerald-300 shadow-lg scale-[1.02]'
@@ -2591,7 +2659,7 @@ function ChecksheetForm() {
                       key={btn.val}
                       type="button"
                       onClick={() => setKowariHandHygiene(btn.val)}
-                      className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                      className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                         kowariHandHygiene === btn.val
                           ? btn.val === '実施済み'
                             ? 'bg-blue-600 text-white border-blue-300 shadow-lg scale-[1.02]'
@@ -2625,7 +2693,7 @@ function ChecksheetForm() {
                         key={btn.val}
                         type="button"
                         onClick={() => item.setter(btn.val)}
-                        className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                        className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                           item.val === btn.val
                             ? btn.val === 'よい'
                               ? 'bg-emerald-600 text-white border-emerald-300 shadow-lg scale-[1.02]'
@@ -2655,7 +2723,7 @@ function ChecksheetForm() {
                   value={kowariNotes}
                   onChange={(e) => setKowariNotes(e.target.value)}
                   placeholder="悪い・否の場合は内容と指示内容を必ず記入"
-                  className={`w-full p-3.5 text-base border-2 rounded-xl bg-white text-slate-950 shadow-inner ${
+                  className={`w-full p-3.5 text-[max(16px,1.125rem)] border-2 rounded-xl bg-white text-slate-950 shadow-inner ${
                     (kowariHealthStatus === '否' || kowariHandHygiene === '未実施' || kowariWorkTemp === 'わるい' || kowariFacilityHygiene === 'わるい' || kowariToolsHygiene === 'わるい' || kowariLabelCheck === 'わるい') && !kowariNotes.trim()
                       ? 'border-red-500 bg-red-100'
                       : 'border-slate-300 focus:border-blue-600'
@@ -2701,7 +2769,7 @@ function ChecksheetForm() {
                   value={closingNotes}
                   onChange={(e) => setClosingNotes(e.target.value)}
                   placeholder="特記事項があれば記入"
-                  className="w-full p-3.5 text-base border-2 border-slate-300 bg-white text-slate-950 rounded-xl focus:border-blue-600 shadow-inner"
+                  className="w-full p-3.5 text-[max(16px,1.125rem)] border-2 border-slate-300 bg-white text-slate-950 rounded-xl focus:border-blue-600 shadow-inner"
                 />
               </div>
             </div>
@@ -2789,7 +2857,7 @@ function ChecksheetForm() {
                         key={btn.val}
                         type="button"
                         onClick={() => setStorageHygieneStatus(btn.val)}
-                        className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                        className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                           storageHygieneStatus === btn.val
                             ? btn.val === 'よい'
                               ? 'bg-emerald-600 text-white border-emerald-300 shadow-lg scale-[1.02]'
@@ -2816,7 +2884,7 @@ function ChecksheetForm() {
                         key={btn.val}
                         type="button"
                         onClick={() => setProcessingZoneStatus(btn.val)}
-                        className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                        className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                           processingZoneStatus === btn.val
                             ? btn.val === 'よい'
                               ? 'bg-emerald-600 text-white border-emerald-300 shadow-lg scale-[1.02]'
@@ -2843,7 +2911,7 @@ function ChecksheetForm() {
                         key={btn.val}
                         type="button"
                         onClick={() => setFloorHygieneStatus(btn.val)}
-                        className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                        className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                           floorHygieneStatus === btn.val
                             ? btn.val === 'よい'
                               ? 'bg-emerald-600 text-white border-emerald-300 shadow-lg scale-[1.02]'
@@ -2871,7 +2939,7 @@ function ChecksheetForm() {
                         key={btn.val}
                         type="button"
                         onClick={() => setPestEvidence(btn.val)}
-                        className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                        className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                           pestEvidence === btn.val
                             ? btn.val === '気になる所見なし'
                               ? 'bg-emerald-600 text-white border-emerald-300 shadow-lg scale-[1.02]'
@@ -2900,7 +2968,7 @@ function ChecksheetForm() {
                     value={tempNotes}
                     onChange={(e) => setTempNotes(e.target.value)}
                     placeholder="悪い・問題発生の際は内容を説明"
-                    className={`w-full p-3.5 text-base border-2 rounded-xl bg-white text-slate-950 shadow-inner ${
+                    className={`w-full p-3.5 text-[max(16px,1.125rem)] border-2 rounded-xl bg-white text-slate-950 shadow-inner ${
                       (storageHygieneStatus === 'わるい' || processingZoneStatus === 'わるい' || floorHygieneStatus === 'わるい' || pestEvidence === '問題発生') && !tempNotes.trim()
                         ? 'border-red-500 bg-red-100'
                         : 'border-slate-300 focus:border-blue-600'
@@ -2933,7 +3001,7 @@ function ChecksheetForm() {
                   <select
                     value={selectedFlight}
                     onChange={(e) => setSelectedFlight(e.target.value)}
-                    className="w-full min-h-[54px] py-2 px-4 border-2 border-slate-300 rounded-xl text-lg font-black bg-white text-slate-950 outline-none focus:border-blue-600 shadow-inner"
+                    className="w-full min-h-[3.375rem] py-2 px-4 border-2 border-slate-300 rounded-xl text-[max(16px,1.125rem)] font-black bg-white text-slate-950 outline-none focus:border-blue-600 shadow-inner"
                   >
                     {flightOptions.map((f) => (
                       <option key={f} value={f}>{f}</option>
@@ -2984,7 +3052,7 @@ function ChecksheetForm() {
                         placeholder="便名を入力（例：ヤマト便、4便、臨時便）"
                         value={customFlight}
                         onChange={(e) => setCustomFlight(e.target.value)}
-                        className="w-full min-h-[54px] py-2 px-4 border-2 border-slate-300 bg-white rounded-xl text-lg font-black text-slate-950 outline-none shadow-inner"
+                        className="w-full min-h-[3.375rem] py-2 px-4 border-2 border-slate-300 bg-white rounded-xl text-[max(16px,1.125rem)] font-black text-slate-950 outline-none shadow-inner"
                         required
                       />
                       <p className="text-xs text-sky-300 font-bold px-1 leading-tight">
@@ -3009,7 +3077,7 @@ function ChecksheetForm() {
                     <button
                       type="button"
                       onClick={() => item.set('よい')}
-                      className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                      className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                         item.val === 'よい'
                           ? 'bg-emerald-600 text-white border-emerald-300 shadow-lg scale-[1.02]'
                           : 'bg-blue-900/90 text-white border-blue-500 hover:bg-blue-800'
@@ -3020,7 +3088,7 @@ function ChecksheetForm() {
                     <button
                       type="button"
                       onClick={() => item.set('わるい')}
-                      className={`min-h-[58px] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
+                      className={`min-h-[3.625rem] py-2 px-2 text-base font-black rounded-xl border-2 transition-all flex items-center justify-center text-center leading-tight ${
                         item.val === 'わるい'
                           ? 'bg-red-600 text-white border-red-300 shadow-lg scale-[1.02]'
                           : 'bg-blue-900/90 text-white border-blue-500 hover:bg-blue-800'
@@ -3048,7 +3116,7 @@ function ChecksheetForm() {
                   value={receivingNotes}
                   onChange={(e) => setReceivingNotes(e.target.value)}
                   placeholder="「わるい」がある場合は、品名、担当営業名、具体的な破損・温度異常の状態、指示内容を必ず記入してください。"
-                  className={`w-full p-3.5 text-base border-2 rounded-xl bg-white text-slate-950 shadow-inner ${
+                  className={`w-full p-3.5 text-[max(16px,1.125rem)] border-2 rounded-xl bg-white text-slate-950 shadow-inner ${
                     (pkgStatus === 'わるい' || freshnessStatus === 'わるい' || transitTempStatus === 'わるい') && !receivingNotes.trim()
                       ? 'border-red-500 bg-red-100'
                       : 'border-slate-300 focus:border-blue-600'
@@ -3082,7 +3150,7 @@ function ChecksheetForm() {
                 (activeTab === 'drive' && driveMode === 'finish' && activeDrives.length === 0) ||
                 (activeTab === 'drive' && driveMode === 'start' && (isStartMeterDecreased || isStartMeterDigitError))
               }
-              className="w-full min-h-[68px] py-4 px-4 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-black text-2xl rounded-2xl shadow-2xl transition-all disabled:opacity-40 tracking-wider flex items-center justify-center text-center leading-tight border-2 border-blue-400"
+              className="w-full min-h-[4.25rem] py-4 px-4 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-black text-2xl rounded-2xl shadow-2xl transition-all disabled:opacity-40 tracking-wider flex items-center justify-center text-center leading-tight border-2 border-blue-400"
             >
               {geoChecking
                 ? '📍 位置情報を確認中...'
@@ -3157,7 +3225,7 @@ function ChecksheetForm() {
                 type="button"
                 onClick={executeAlcoholInsert}
                 disabled={submitting}
-                className="w-full min-h-[60px] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide disabled:opacity-60"
+                className="w-full min-h-[3.75rem] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide disabled:opacity-60"
               >
                 {submitting ? (
                   <span>{geoChecking ? '📍 位置情報を確認中...' : '送信中...'}</span>
@@ -3171,7 +3239,7 @@ function ChecksheetForm() {
               <button
                 type="button"
                 onClick={() => setCheckerAttendanceAlert(null)}
-                className="w-full min-h-[50px] bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-sm rounded-xl border border-slate-600 transition-all flex items-center justify-center"
+                className="w-full min-h-[3.125rem] bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-sm rounded-xl border border-slate-600 transition-all flex items-center justify-center"
               >
                 確認者を選び直す（キャンセル）
               </button>
@@ -3214,7 +3282,7 @@ function ChecksheetForm() {
                 type="button"
                 onClick={executeStartDrive}
                 disabled={submitting}
-                className="w-full min-h-[60px] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide disabled:opacity-60"
+                className="w-full min-h-[3.75rem] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide disabled:opacity-60"
               >
                 <span>間違いない（出発を記録する）</span>
                 <span>✓</span>
@@ -3222,7 +3290,7 @@ function ChecksheetForm() {
               <button
                 type="button"
                 onClick={() => setStartMeterGapConfirmAlert(null)}
-                className="w-full min-h-[50px] bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-sm rounded-xl border border-slate-600 transition-all flex items-center justify-center"
+                className="w-full min-h-[3.125rem] bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-sm rounded-xl border border-slate-600 transition-all flex items-center justify-center"
               >
                 数値を見直す（キャンセル）
               </button>
@@ -3258,7 +3326,7 @@ function ChecksheetForm() {
                   setMissingStartForFinishAlert(false);
                   applyAlcoholModeInternal('start');
                 }}
-                className="w-full min-h-[64px] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide"
+                className="w-full min-h-[4rem] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide"
               >
                 <span>① 出勤時の入力へ戻る</span>
                 <span>👉</span>
@@ -3297,7 +3365,7 @@ function ChecksheetForm() {
                   changeTab('alcohol');
                   applyAlcoholModeInternal('start');
                 }}
-                className="w-full min-h-[64px] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide"
+                className="w-full min-h-[4rem] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide"
               >
                 <span>📋 出勤時チェックを入力する</span>
                 <span>👉</span>
@@ -3341,7 +3409,7 @@ function ChecksheetForm() {
                   await fetchActiveDrives();
                   setSelectedDriveId(targetId);
                 }}
-                className="w-full min-h-[58px] bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-black text-base sm:text-lg rounded-2xl shadow-xl border-2 border-blue-400 transition-all flex items-center justify-center gap-2"
+                className="w-full min-h-[3.625rem] bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-black text-base sm:text-lg rounded-2xl shadow-xl border-2 border-blue-400 transition-all flex items-center justify-center gap-2"
               >
                 <span>🚗 帰社時記録の画面へ移動する</span>
                 <span>👉</span>
@@ -3349,7 +3417,7 @@ function ChecksheetForm() {
               <button
                 type="button"
                 onClick={() => setVehicleUnfinishedAlert(null)}
-                className="w-full min-h-[50px] bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-sm rounded-xl border border-slate-600 transition-all flex items-center justify-center"
+                className="w-full min-h-[3.125rem] bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-sm rounded-xl border border-slate-600 transition-all flex items-center justify-center"
               >
                 確認しました（このまま出発入力を続ける）
               </button>
@@ -3388,7 +3456,7 @@ function ChecksheetForm() {
                     setDriveMode('finish');
                     if (targetId) setSelectedDriveId(targetId);
                   }}
-                  className="w-full min-h-[64px] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-lg rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide"
+                  className="w-full min-h-[4rem] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-lg rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide"
                 >
                   <span>🚗 {unsettledAlert.unsettledDateLabel || '前回'}の帰社メーターを入力する</span>
                   <span>👉</span>
@@ -3410,7 +3478,7 @@ function ChecksheetForm() {
                     changeTab('alcohol');
                     applyAlcoholModeInternal('finish');
                   }}
-                  className="w-full min-h-[64px] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-lg rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide"
+                  className="w-full min-h-[4rem] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-lg rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide"
                 >
                   <span>📋 {unsettledAlert.unsettledDateLabel || '前回'}の退勤時の記録を入力する</span>
                   <span>👉</span>
@@ -3446,7 +3514,7 @@ function ChecksheetForm() {
                   setDriveMode('finish');
                   setSelectedDriveId(targetDriveId);
                 }}
-                className="w-full min-h-[64px] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide"
+                className="w-full min-h-[4rem] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide"
               >
                 <span>🚗 運転日報を開く</span>
                 <span>👉</span>
@@ -3486,7 +3554,7 @@ function ChecksheetForm() {
                 type="button"
                 onClick={executeFinishDrive}
                 disabled={submitting}
-                className="w-full min-h-[60px] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide disabled:opacity-60"
+                className="w-full min-h-[3.75rem] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide disabled:opacity-60"
               >
                 <span>間違いない（送信する）</span>
                 <span>✓</span>
@@ -3494,7 +3562,7 @@ function ChecksheetForm() {
               <button
                 type="button"
                 onClick={() => setDistanceConfirmAlert(null)}
-                className="w-full min-h-[50px] bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-sm rounded-xl border border-slate-600 transition-all flex items-center justify-center"
+                className="w-full min-h-[3.125rem] bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-sm rounded-xl border border-slate-600 transition-all flex items-center justify-center"
               >
                 数値を見直す（キャンセル）
               </button>
@@ -3520,7 +3588,7 @@ function ChecksheetForm() {
               <button
                 type="button"
                 onClick={() => setDuplicateAlcoholAlert(null)}
-                className="w-full min-h-[64px] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide"
+                className="w-full min-h-[4rem] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-red-300 transition-all flex items-center justify-center gap-2 tracking-wide"
               >
                 <span>確認しました（閉じる）</span>
                 <span>✓</span>
@@ -3547,7 +3615,7 @@ function ChecksheetForm() {
               <button
                 type="button"
                 onClick={() => setFullscreenAlert(null)}
-                className="w-full min-h-[64px] bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-blue-400 transition-all flex items-center justify-center gap-2 tracking-wide"
+                className="w-full min-h-[4rem] bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-black text-xl rounded-2xl shadow-xl border-2 border-blue-400 transition-all flex items-center justify-center gap-2 tracking-wide"
               >
                 <span>了解しました（確認）</span>
                 <span className="text-2xl">✓</span>
@@ -3609,7 +3677,7 @@ function ChecksheetForm() {
                       }
                     }, 100);
                   }}
-                  className="w-full min-h-[64px] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl transition-all flex items-center justify-center gap-2 tracking-wide border-2 border-red-300"
+                  className="w-full min-h-[4rem] bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black text-xl rounded-2xl shadow-xl transition-all flex items-center justify-center gap-2 tracking-wide border-2 border-red-300"
                 >
                   <span>特記事項を入力する</span>
                   <span>👉</span>
