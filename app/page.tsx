@@ -418,10 +418,9 @@ function ChecksheetForm() {
   const [isSettlingPastAlcohol, setIsSettlingPastAlcohol] = useState(false);
   const [settlingDateLabel, setSettlingDateLabel] = useState('');
   const [settlingDefaultJst, setSettlingDefaultJst] = useState('');
-  // 後日入力（退勤忘れ）の対象となる出勤記録と、遅れた理由
+  // 後日入力（退勤忘れ）の対象となる出勤記録
   const [settlingStartId, setSettlingStartId] = useState('');
   const [settlingStartIso, setSettlingStartIso] = useState('');
-  const [settleReason, setSettleReason] = useState('');
 
   const [staffName, setStaffName] = useState('');
   const [staffHistory, setStaffHistory] = useState<string[]>([]);
@@ -571,7 +570,6 @@ function ChecksheetForm() {
     setSettlingDefaultJst('');
     setSettlingStartId('');
     setSettlingStartIso('');
-    setSettleReason('');
     setAlcoholDate(getNowJST());
   };
 
@@ -1001,12 +999,7 @@ function ChecksheetForm() {
             : '[前回分精算]'
           : '';
 
-      const settleReasonNote =
-        isPastRecord && alcoholMode === 'finish' && settleReason.trim()
-          ? `【後日入力の理由: ${settleReason.trim()}】`
-          : '';
-
-      const finalNotes = [timingLabel, settlePrefix, settleReasonNote, geoNote, healthNote, handNote, alcoholNotes]
+      const finalNotes = [timingLabel, settlePrefix, geoNote, healthNote, handNote, alcoholNotes]
         .filter(Boolean)
         .join(' ')
         .trim();
@@ -1457,11 +1450,6 @@ function ChecksheetForm() {
 
       if (isPastRecord) {
         // 後日入力（退勤忘れの精算）
-        if (!settleReason.trim()) {
-          setDialogError('後日入力の理由（退勤を記録できなかった理由）を入力してください');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-          return;
-        }
         if (settlingStartIso) {
           const attendance = await fetchMyAttendanceState(cleanStaff);
           if (attendance) {
@@ -1911,7 +1899,7 @@ function ChecksheetForm() {
                 <div className="p-4 bg-amber-950 border-3 border-amber-400 text-amber-200 rounded-2xl shadow-xl space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-base sm:text-lg font-black text-amber-300">
-                      💡 {settlingDateLabel || '前回'}分の【退勤時の記録】を後日入力しています
+                      💡 {settlingDateLabel || '前回'}分の【退勤時の記録】を忘れていますね？
                     </span>
                     <button
                       type="button"
@@ -1929,22 +1917,9 @@ function ChecksheetForm() {
                       対象の出勤：{formatDisplayJST(settlingStartIso)}
                     </p>
                   )}
-                  <p className="text-xs sm:text-sm font-bold text-slate-200 leading-snug">
-                    下の日時を<span className="text-amber-300">実際に退勤した時刻</span>に直してください（仮の時刻が入っています）。送信すると、続けて本日の「出勤時」入力へ進めます。
-                    後日入力であることと実際の送信時刻は、記録に自動で残ります。
+                  <p className="text-sm sm:text-base font-black text-slate-100 leading-snug">
+                    <span className="text-amber-300">実際に退勤した日時と時刻</span>に直して記録してください
                   </p>
-                  <div>
-                    <label className="block text-sm font-black text-amber-300 mb-1">
-                      後日入力の理由 <span className="text-red-400">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={settleReason}
-                      onChange={(e) => setSettleReason(e.target.value)}
-                      placeholder="例：退勤時に記録を忘れた"
-                      className="w-full min-h-[3.25rem] px-3 text-[max(16px,1.125rem)] font-bold rounded-xl border-2 border-amber-400 bg-white text-slate-950"
-                    />
-                  </div>
                 </div>
               )}
 
@@ -3473,7 +3448,6 @@ function ChecksheetForm() {
                     setSettlingDefaultJst(targetJst);
                     setSettlingStartId(unsettledAlert.settleStartId || '');
                     setSettlingStartIso(unsettledAlert.settleStartIso || '');
-                    setSettleReason('');
                     setAlcoholDate(targetJst);
                     changeTab('alcohol');
                     applyAlcoholModeInternal('finish');
