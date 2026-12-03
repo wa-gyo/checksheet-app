@@ -1912,13 +1912,10 @@ function ChecksheetForm() {
                       精算をやめる
                     </button>
                   </div>
-                  {settlingStartIso && (
-                    <p className="text-sm font-black text-white">
-                      対象の出勤：{formatDisplayJST(settlingStartIso)}
-                    </p>
-                  )}
                   <p className="text-sm sm:text-base font-black text-slate-100 leading-snug">
-                    <span className="text-amber-300">実際に退勤した日時と時刻</span>に直して記録してください
+                    <span className="text-amber-300">実際に退勤した日時と時刻</span>を記録した後に、
+                    <br />
+                    本日の記録を行ってください
                   </p>
                 </div>
               )}
