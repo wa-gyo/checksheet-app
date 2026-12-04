@@ -49,9 +49,8 @@ const TAB_ITEMS: { key: TabType; icon: string; name: string }[] = [
   { key: 'receiving', icon: '📦', name: '荷物受入' },
 ];
 
-// 画面切り替えの動き（ミリ秒）
-const SLIDE_MS = 260;
-const SLIDE_GAP_PX = 16;
+// 横に並べたタブの間隔（px）
+const PANEL_GAP_PX = 16;
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -359,19 +358,14 @@ function ChecksheetForm() {
   const [successMsg, setSuccessMsg] = useState('');
   const [dialogError, setDialogError] = useState('');
 
-  // モーションスワイプ用 State / Ref
-  const [dragOffset, setDragOffset] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const touchStartX = useRef<number | null>(null);
-  const touchStartY = useRef<number | null>(null);
-  const isHorizontalSwipe = useRef<boolean | null>(null);
-  // 直近の指の位置と時刻（指を離す直前の速さで「払った」かを判定する）
-  const touchTrail = useRef<{ x: number; t: number }[]>([]);
-  // タブ切り替えの動き: 記入部分の要素・動きの有無・切り替え中フラグ
-  const sliderRef = useRef<HTMLDivElement>(null);
-  const [slideAnimating, setSlideAnimating] = useState(false);
-  const [slideOpacity, setSlideOpacity] = useState(1);
-  const slideBusyRef = useRef(false);
+  // タブの横スクロール: 7つのタブを横一列に並べ、指で横にスクロールして移動する
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const [carouselHeight, setCarouselHeight] = useState<number | undefined>(undefined);
+  // スクロール中に一番近いタブ（上のタブ一覧の表示用）
+  const [scrollTab, setScrollTab] = useState<TabType | null>(null);
+  // タブを押した時など、プログラムでスクロールしている最中か
+  const programmaticScrollRef = useRef(false);
+  const settleTimerRef = useRef<number | undefined>(undefined);
 
   // 送信後シンプルアラート用ステート
   const [fullscreenAlert, setFullscreenAlert] = useState<{
@@ -694,153 +688,77 @@ function ChecksheetForm() {
     setActiveTab(tab);
     setSuccessMsg('');
     setDialogError('');
-    setDragOffset(0);
-    setIsDragging(false);
     const btn = document.getElementById(`tab-btn-${tab}`);
     if (btn) {
       btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
     }
   };
 
-  // 切り替え後、記入部分の先頭が画面より上に隠れていたら見える位置まで戻す
-  const revealSlider = () => {
-    const el = sliderRef.current;
+  // 横スクロールの位置 → タブの番号
+  const panelIndexAt = (el: HTMLDivElement) => {
+    const step = el.clientWidth + PANEL_GAP_PX;
+    return Math.max(0, Math.min(TAB_ORDER.length - 1, Math.round(el.scrollLeft / step)));
+  };
+
+  // スクロールが止まったら、止まった位置のタブを「今のタブ」にする
+  const handleCarouselSettle = () => {
+    const el = carouselRef.current;
     if (!el) return;
-    const top = el.getBoundingClientRect().top;
-    if (top < 0) window.scrollBy({ top: top - 12 });
-  };
-
-  // 隣のタブへ「滑り込む」ように切り替える（フリックで指を離した後）
-  const slideToTab = (target: TabType, direction: 1 | -1) => {
-    const width = sliderRef.current?.offsetWidth || window.innerWidth;
-    if (prefersReducedMotion()) {
-      changeTab(target);
-      return;
-    }
-    slideBusyRef.current = true;
-    setSlideAnimating(true);
-    // 今の画面を端まで送り出す（隣のタブの見出しが元の位置に来る）
-    setDragOffset(-direction * (width + SLIDE_GAP_PX));
-    window.setTimeout(() => {
-      // 動きを止めて中身を差し替え、元の位置に置く
-      setSlideAnimating(false);
-      changeTab(target);
-      revealSlider();
-      window.setTimeout(() => {
-        slideBusyRef.current = false;
-      }, 50);
-    }, SLIDE_MS);
-  };
-
-  // タブを押して切り替えたときも、進む方向から新しい画面が滑り込む
-  const selectTab = (target: TabType) => {
-    if (target === activeTab || slideBusyRef.current) return;
-    const direction = TAB_ORDER.indexOf(target) > TAB_ORDER.indexOf(activeTab) ? 1 : -1;
-    changeTab(target);
-    if (prefersReducedMotion()) return;
-    const width = sliderRef.current?.offsetWidth || window.innerWidth;
-    setSlideAnimating(false);
-    setDragOffset(direction * width * 0.35);
-    setSlideOpacity(0.3);
-    // 次の描画で元の位置へ動かす
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        setSlideAnimating(true);
-        setDragOffset(0);
-        setSlideOpacity(1);
-        window.setTimeout(() => setSlideAnimating(false), SLIDE_MS);
-      })
-    );
-  };
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (
-      slideBusyRef.current ||
-      fullscreenAlert ||
-      notesRequiredAlert ||
-      duplicateAlcoholAlert ||
-      drivePendingAlert ||
-      distanceConfirmAlert ||
-      startMeterGapConfirmAlert ||
-      unsettledAlert ||
-      vehicleUnfinishedAlert ||
-      missingStartAlcoholAlert ||
-      missingStartForFinishAlert ||
-      checkerAttendanceAlert
-    )
-      return;
-    // 時刻の変更画面などのダイアログ上では切り替えない
-    if ((e.target as HTMLElement).closest?.('[data-dialog]')) return;
-    const touch = e.touches[0];
-    touchStartX.current = touch.clientX;
-    touchStartY.current = touch.clientY;
-    touchTrail.current = [{ x: 0, t: Date.now() }];
-    isHorizontalSwipe.current = null;
-    setSlideAnimating(false);
-    setIsDragging(true);
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchStartX.current === null || touchStartY.current === null) return;
-    const touch = e.touches[0];
-    const diffX = touch.clientX - touchStartX.current;
-    const diffY = touch.clientY - touchStartY.current;
-
-    if (isHorizontalSwipe.current === null) {
-      if (Math.abs(diffX) > 10 || Math.abs(diffY) > 10) {
-        isHorizontalSwipe.current = Math.abs(diffX) > Math.abs(diffY);
-      }
-    }
-
-    if (!isHorizontalSwipe.current) return;
-
-    touchTrail.current.push({ x: diffX, t: Date.now() });
-    if (touchTrail.current.length > 8) touchTrail.current.shift();
-
-    const currentIndex = TAB_ORDER.indexOf(activeTab);
-    const isAtFirst = currentIndex === 0 && diffX > 0;
-    const isAtLast = currentIndex === TAB_ORDER.length - 1 && diffX < 0;
-
-    // 指にぴったり付いて動く（最初・最後のタブでは、それ以上進めないことが分かるように重くする）
-    setDragOffset(isAtFirst || isAtLast ? diffX * 0.25 : diffX);
-  };
-
-  const handleTouchEnd = () => {
-    if (!isDragging) return;
-    setIsDragging(false);
-    const wasHorizontal = isHorizontalSwipe.current;
-    touchStartX.current = null;
-    touchStartY.current = null;
-    isHorizontalSwipe.current = null;
-
-    if (!wasHorizontal) {
-      setDragOffset(0);
-      return;
-    }
-
-    const currentIndex = TAB_ORDER.indexOf(activeTab);
-    const width = sliderRef.current?.offsetWidth || window.innerWidth;
-    // 指を離す直前およそ0.1秒間の速さ（px/ms）
-    const trail = touchTrail.current;
-    const last = trail[trail.length - 1];
-    const ref = [...trail].reverse().find((p) => last.t - p.t >= 100) || trail[0];
-    const velocity = last && ref && last.t > ref.t ? Math.abs(last.x - ref.x) / (last.t - ref.t) : 0;
-    // 指を離した位置（画面の描画を待たずに、最後に記録した指の位置で判定する）
-    const dx = last ? last.x : dragOffset;
-    // 画面幅の1/4以上動かした、または軽く払った（50px以上・秒速300px以上）ら切り替える
-    const committed = Math.abs(dx) > Math.min(width * 0.25, 110) || (velocity > 0.3 && Math.abs(dx) > 50);
-
-    if (committed && dx < 0 && currentIndex < TAB_ORDER.length - 1) {
-      slideToTab(TAB_ORDER[currentIndex + 1], 1);
-    } else if (committed && dx > 0 && currentIndex > 0) {
-      slideToTab(TAB_ORDER[currentIndex - 1], -1);
-    } else {
-      // 払いが足りなければ元の位置へ戻る
-      setSlideAnimating(true);
-      setDragOffset(0);
-      window.setTimeout(() => setSlideAnimating(false), SLIDE_MS);
+    const idx = panelIndexAt(el);
+    programmaticScrollRef.current = false;
+    setScrollTab(null);
+    const tab = TAB_ORDER[idx];
+    if (tab !== activeTab) {
+      changeTab(tab);
+      // 記入部分の先頭が画面より上に隠れていたら、見える位置まで戻す
+      const top = el.getBoundingClientRect().top;
+      if (top < 0) window.scrollBy({ top: top - 12, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     }
   };
+
+  const handleCarouselScroll = () => {
+    const el = carouselRef.current;
+    if (!el) return;
+    if (!programmaticScrollRef.current) setScrollTab(TAB_ORDER[panelIndexAt(el)]);
+    // スクロールが 0.12 秒止まったら確定
+    window.clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = window.setTimeout(handleCarouselSettle, 120);
+  };
+
+  // 今のタブが変わったら（タブを押した・案内から移動した等）その位置まで横スクロールし、枠の高さを合わせる
+  const carouselMountedRef = useRef(false);
+  useEffect(() => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const idx = TAB_ORDER.indexOf(activeTab);
+    const left = idx * (el.clientWidth + PANEL_GAP_PX);
+    if (Math.abs(el.scrollLeft - left) > 2) {
+      const smooth = carouselMountedRef.current && !prefersReducedMotion();
+      programmaticScrollRef.current = smooth;
+      el.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
+    }
+    carouselMountedRef.current = true;
+
+    // 枠の高さを今のタブの高さに合わせる（中身が変わったら追従）
+    const panel = el.querySelector<HTMLElement>(`[data-tab-panel="${activeTab}"]`);
+    if (!panel) return;
+    const update = () => setCarouselHeight(panel.offsetHeight);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(panel);
+    return () => ro.disconnect();
+  }, [activeTab]);
+
+  // 画面の向き・幅が変わったら、今のタブの位置に合わせ直す
+  useEffect(() => {
+    const onResize = () => {
+      const el = carouselRef.current;
+      if (!el) return;
+      el.scrollTo({ left: TAB_ORDER.indexOf(activeTab) * (el.clientWidth + PANEL_GAP_PX) });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [activeTab]);
 
   useEffect(() => {
     const rawParam = searchParams.get('tab') || new URLSearchParams(window.location.search).get('tab');
@@ -1302,7 +1220,14 @@ function ChecksheetForm() {
       e.currentTarget.querySelectorAll<HTMLElement>('input, select, textarea')
     ).filter((el) => {
       const input = el as HTMLInputElement;
-      return !input.disabled && input.type !== 'hidden' && el.offsetParent !== null && !el.closest('[data-dialog]');
+      // 画面に見えていない（横に並んだ別の）タブの入力欄は対象外
+      return (
+        !input.disabled &&
+        input.type !== 'hidden' &&
+        el.offsetParent !== null &&
+        !el.closest('[data-dialog]') &&
+        !el.closest('[inert]')
+      );
     });
     const next = fields[fields.indexOf(target) + 1];
     if (next) next.focus();
@@ -1847,9 +1772,6 @@ function ChecksheetForm() {
   return (
     <main
       className="min-h-screen bg-slate-950 text-white pb-32 font-sans overflow-x-hidden antialiased"
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
     >
       {/* 見出しとタブは一緒に画面上部に固定（文字サイズを変えても重ならない） */}
       <div className="sticky top-0 z-30 shadow-2xl">
@@ -1908,9 +1830,9 @@ function ChecksheetForm() {
               key={tab.key}
               id={`tab-btn-${tab.key}`}
               type="button"
-              onClick={() => selectTab(tab.key)}
+              onClick={() => changeTab(tab.key)}
               className={`min-h-[3rem] px-4 py-2 text-sm sm:text-base font-black rounded-xl transition-all flex items-center justify-center border-2 ${
-                activeTab === tab.key
+                (scrollTab ?? activeTab) === tab.key
                   ? 'bg-blue-600 text-white border-blue-400 shadow-lg scale-[1.02]'
                   : 'bg-slate-900 text-white hover:bg-slate-800 border-slate-700'
               }`}
@@ -1968,50 +1890,20 @@ function ChecksheetForm() {
             </datalist>
           </div>
 
-          {/* タブごとの記入部分（フリックでこの部分だけが横に動き、隣のタブが続いて見える） */}
-          <div ref={sliderRef} className="relative" onTouchCancel={handleTouchEnd}>
-            {dragOffset !== 0 && (() => {
-              const idx = TAB_ORDER.indexOf(activeTab);
-              const neighbor = dragOffset < 0 ? TAB_ITEMS[idx + 1] : TAB_ITEMS[idx - 1];
-              if (!neighbor) return null;
-              return (
-                <div
-                  aria-hidden
-                  className="absolute top-0 w-full pointer-events-none"
-                  style={{
-                    // 今の画面のすぐ隣（右または左）に並べ、指の動きに合わせて一緒に動かす
-                    left: dragOffset < 0 ? `calc(100% + ${SLIDE_GAP_PX}px)` : `calc(-100% - ${SLIDE_GAP_PX}px)`,
-                    transform: `translateX(${dragOffset}px)`,
-                    transition: slideAnimating ? `transform ${SLIDE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)` : 'none',
-                  }}
-                >
-                  {/* 見え始める側（右から来るときは左端、左から来るときは右端）に名前を寄せて、すぐ読めるようにする */}
-                  <div
-                    className={`bg-slate-900 rounded-3xl border-2 border-slate-700 shadow-xl min-h-[60vh] flex flex-col pt-10 px-5 gap-2 ${
-                      dragOffset < 0 ? 'items-start text-left' : 'items-end text-right'
-                    }`}
-                  >
-                    <span className="text-5xl">{neighbor.icon}</span>
-                    <span className="text-2xl font-black text-white leading-tight">{neighbor.name}</span>
-                    <span className="text-sm font-bold text-slate-400">{dragOffset < 0 ? '次の画面 →' : '← 前の画面'}</span>
-                  </div>
-                </div>
-              );
-            })()}
-            <div
-              className="space-y-6"
-              style={{
-                // 止まっている時は transform を外す（中の時刻変更画面などの表示位置がずれないように）
-                transform: dragOffset !== 0 ? `translateX(${dragOffset}px)` : undefined,
-                opacity: slideOpacity,
-                transition: slideAnimating
-                  ? `transform ${SLIDE_MS}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${SLIDE_MS}ms ease-out`
-                  : 'none',
-                willChange: isDragging || slideAnimating ? 'transform' : undefined,
-              }}
-            >
+          {/* タブごとの記入部分: 7つのタブを横一列に並べ、指で横にスクロールして移動する（タブの切れ目で止まる） */}
+          <div
+            ref={carouselRef}
+            onScroll={handleCarouselScroll}
+            className="tab-carousel flex items-start overflow-x-auto overflow-y-hidden snap-x snap-mandatory"
+            style={{ gap: PANEL_GAP_PX, height: carouselHeight }}
+          >
           {/* 1. 基本チェック */}
-          {activeTab === 'alcohol' && (
+          <section
+            data-tab-panel="alcohol"
+            aria-label={TAB_ITEMS.find((t) => t.key === 'alcohol')!.name}
+            inert={activeTab !== 'alcohol'}
+            className="w-full shrink-0 snap-start snap-always"
+          >{(
             <div className="space-y-6">
               <GeoPermissionNotice forceDenied={geoDenied} />
               {isSettlingPastAlcohol && (
@@ -2262,10 +2154,15 @@ function ChecksheetForm() {
                 </div>
               )}
             </div>
-          )}
+          )}</section>
 
           {/* 2. 運転日報 */}
-          {activeTab === 'drive' && (
+          <section
+            data-tab-panel="drive"
+            aria-label={TAB_ITEMS.find((t) => t.key === 'drive')!.name}
+            inert={activeTab !== 'drive'}
+            className="w-full shrink-0 snap-start snap-always"
+          >{(
             <div className="bg-slate-900 p-5 rounded-3xl shadow-xl border-2 border-slate-700 space-y-5">
               <h2 className="font-black text-2xl text-white border-l-8 border-blue-600 pl-3">
                 運転日報
@@ -2536,10 +2433,15 @@ function ChecksheetForm() {
                 })()
               )}
             </div>
-          )}
+          )}</section>
 
           {/* 3. 生魚加工衛生管理 */}
-          {activeTab === 'fish' && (
+          <section
+            data-tab-panel="fish"
+            aria-label={TAB_ITEMS.find((t) => t.key === 'fish')!.name}
+            inert={activeTab !== 'fish'}
+            className="w-full shrink-0 snap-start snap-always"
+          >{(
             <div className="bg-slate-900 p-5 rounded-3xl shadow-xl border-2 border-slate-700 space-y-5">
               <h2 className="font-black text-2xl text-white border-l-8 border-emerald-600 pl-3">
                 生魚加工衛生管理
@@ -2661,10 +2563,15 @@ function ChecksheetForm() {
                 />
               </div>
             </div>
-          )}
+          )}</section>
 
           {/* 4. 小割加工衛生管理 */}
-          {activeTab === 'kowari' && (
+          <section
+            data-tab-panel="kowari"
+            aria-label={TAB_ITEMS.find((t) => t.key === 'kowari')!.name}
+            inert={activeTab !== 'kowari'}
+            className="w-full shrink-0 snap-start snap-always"
+          >{(
             <div className="bg-slate-900 p-5 rounded-3xl shadow-xl border-2 border-slate-700 space-y-5">
               <h2 className="font-black text-2xl text-white border-l-8 border-purple-600 pl-3">
                 小割加工衛生管理
@@ -2822,10 +2729,15 @@ function ChecksheetForm() {
                 />
               </div>
             </div>
-          )}
+          )}</section>
 
           {/* 5. 退勤前温度管理 */}
-          {activeTab === 'closing' && (
+          <section
+            data-tab-panel="closing"
+            aria-label={TAB_ITEMS.find((t) => t.key === 'closing')!.name}
+            inert={activeTab !== 'closing'}
+            className="w-full shrink-0 snap-start snap-always"
+          >{(
             <div className="bg-slate-900 p-5 rounded-3xl shadow-xl border-2 border-slate-700 space-y-5">
               <h2 className="font-black text-2xl text-white border-l-8 border-blue-600 pl-3">
                 退勤前温度管理
@@ -2864,10 +2776,15 @@ function ChecksheetForm() {
                 />
               </div>
             </div>
-          )}
+          )}</section>
 
           {/* 6. 保管庫,売場管理 */}
-          {activeTab === 'temp' && (
+          <section
+            data-tab-panel="temp"
+            aria-label={TAB_ITEMS.find((t) => t.key === 'temp')!.name}
+            inert={activeTab !== 'temp'}
+            className="w-full shrink-0 snap-start snap-always"
+          >{(
             <div className="space-y-6">
               <div className="bg-slate-900 p-5 rounded-3xl shadow-xl border-2 border-slate-700 space-y-5">
                 <h2 className="font-black text-2xl text-white border-l-8 border-blue-600 pl-3">
@@ -3068,10 +2985,15 @@ function ChecksheetForm() {
                 </div>
               </div>
             </div>
-          )}
+          )}</section>
 
           {/* 7. 荷物受入チェック */}
-          {activeTab === 'receiving' && (
+          <section
+            data-tab-panel="receiving"
+            aria-label={TAB_ITEMS.find((t) => t.key === 'receiving')!.name}
+            inert={activeTab !== 'receiving'}
+            className="w-full shrink-0 snap-start snap-always"
+          >{(
             <div className="bg-slate-900 p-5 rounded-3xl shadow-xl border-2 border-slate-700 space-y-5">
               <h2 className="font-black text-2xl text-white border-l-8 border-blue-600 pl-3">
                 荷物受入チェック
@@ -3215,8 +3137,7 @@ function ChecksheetForm() {
                 />
               </div>
             </div>
-          )}
-            </div>
+          )}</section>
           </div>
 
           {dialogError && (

@@ -24,3 +24,13 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* 入力画面のタブ横スクロール: スクロールバーを隠し、端でブラウザの「戻る」操作が起きないようにする */
+.tab-carousel {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.tab-carousel::-webkit-scrollbar {
+  display: none;
+}
