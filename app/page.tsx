@@ -38,6 +38,23 @@ const KOWARI_ITEM_OPTIONS = ['干し貝柱', '筋子'];
 // タブ順序定義
 const TAB_ORDER: TabType[] = ['alcohol', 'drive', 'fish', 'kowari', 'closing', 'temp', 'receiving'];
 
+// タブの表示名（タブ一覧と、フリック中に見える隣のタブの見出しで使う）
+const TAB_ITEMS: { key: TabType; icon: string; name: string }[] = [
+  { key: 'alcohol', icon: '📋', name: '基本チェック' },
+  { key: 'drive', icon: '🚗', name: '運転日報' },
+  { key: 'fish', icon: '🐟', name: '生魚加工' },
+  { key: 'kowari', icon: '🔪', name: '小割加工' },
+  { key: 'closing', icon: '🌙', name: '退勤前温度' },
+  { key: 'temp', icon: '🌡️', name: '保管庫,売場管理' },
+  { key: 'receiving', icon: '📦', name: '荷物受入' },
+];
+
+// 画面切り替えの動き（ミリ秒）
+const SLIDE_MS = 260;
+const SLIDE_GAP_PX = 16;
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 const getNowJST = () => {
   const now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
@@ -348,6 +365,13 @@ function ChecksheetForm() {
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
   const isHorizontalSwipe = useRef<boolean | null>(null);
+  // 直近の指の位置と時刻（指を離す直前の速さで「払った」かを判定する）
+  const touchTrail = useRef<{ x: number; t: number }[]>([]);
+  // タブ切り替えの動き: 記入部分の要素・動きの有無・切り替え中フラグ
+  const sliderRef = useRef<HTMLDivElement>(null);
+  const [slideAnimating, setSlideAnimating] = useState(false);
+  const [slideOpacity, setSlideOpacity] = useState(1);
+  const slideBusyRef = useRef(false);
 
   // 送信後シンプルアラート用ステート
   const [fullscreenAlert, setFullscreenAlert] = useState<{
@@ -678,8 +702,60 @@ function ChecksheetForm() {
     }
   };
 
+  // 切り替え後、記入部分の先頭が画面より上に隠れていたら見える位置まで戻す
+  const revealSlider = () => {
+    const el = sliderRef.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    if (top < 0) window.scrollBy({ top: top - 12 });
+  };
+
+  // 隣のタブへ「滑り込む」ように切り替える（フリックで指を離した後）
+  const slideToTab = (target: TabType, direction: 1 | -1) => {
+    const width = sliderRef.current?.offsetWidth || window.innerWidth;
+    if (prefersReducedMotion()) {
+      changeTab(target);
+      return;
+    }
+    slideBusyRef.current = true;
+    setSlideAnimating(true);
+    // 今の画面を端まで送り出す（隣のタブの見出しが元の位置に来る）
+    setDragOffset(-direction * (width + SLIDE_GAP_PX));
+    window.setTimeout(() => {
+      // 動きを止めて中身を差し替え、元の位置に置く
+      setSlideAnimating(false);
+      changeTab(target);
+      revealSlider();
+      window.setTimeout(() => {
+        slideBusyRef.current = false;
+      }, 50);
+    }, SLIDE_MS);
+  };
+
+  // タブを押して切り替えたときも、進む方向から新しい画面が滑り込む
+  const selectTab = (target: TabType) => {
+    if (target === activeTab || slideBusyRef.current) return;
+    const direction = TAB_ORDER.indexOf(target) > TAB_ORDER.indexOf(activeTab) ? 1 : -1;
+    changeTab(target);
+    if (prefersReducedMotion()) return;
+    const width = sliderRef.current?.offsetWidth || window.innerWidth;
+    setSlideAnimating(false);
+    setDragOffset(direction * width * 0.35);
+    setSlideOpacity(0.3);
+    // 次の描画で元の位置へ動かす
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        setSlideAnimating(true);
+        setDragOffset(0);
+        setSlideOpacity(1);
+        window.setTimeout(() => setSlideAnimating(false), SLIDE_MS);
+      })
+    );
+  };
+
   const handleTouchStart = (e: React.TouchEvent) => {
     if (
+      slideBusyRef.current ||
       fullscreenAlert ||
       notesRequiredAlert ||
       duplicateAlcoholAlert ||
@@ -693,10 +769,14 @@ function ChecksheetForm() {
       checkerAttendanceAlert
     )
       return;
+    // 時刻の変更画面などのダイアログ上では切り替えない
+    if ((e.target as HTMLElement).closest?.('[data-dialog]')) return;
     const touch = e.touches[0];
     touchStartX.current = touch.clientX;
     touchStartY.current = touch.clientY;
+    touchTrail.current = [{ x: 0, t: Date.now() }];
     isHorizontalSwipe.current = null;
+    setSlideAnimating(false);
     setIsDragging(true);
   };
 
@@ -714,37 +794,52 @@ function ChecksheetForm() {
 
     if (!isHorizontalSwipe.current) return;
 
+    touchTrail.current.push({ x: diffX, t: Date.now() });
+    if (touchTrail.current.length > 8) touchTrail.current.shift();
+
     const currentIndex = TAB_ORDER.indexOf(activeTab);
     const isAtFirst = currentIndex === 0 && diffX > 0;
     const isAtLast = currentIndex === TAB_ORDER.length - 1 && diffX < 0;
 
-    let offset = diffX;
-    if (isAtFirst || isAtLast) {
-      offset = diffX * 0.3;
-    } else {
-      offset = diffX * 0.85;
-    }
-    setDragOffset(offset);
+    // 指にぴったり付いて動く（最初・最後のタブでは、それ以上進めないことが分かるように重くする）
+    setDragOffset(isAtFirst || isAtLast ? diffX * 0.25 : diffX);
   };
 
   const handleTouchEnd = () => {
     if (!isDragging) return;
     setIsDragging(false);
-
-    const currentIndex = TAB_ORDER.indexOf(activeTab);
-    const threshold = 65;
-
-    if (dragOffset < -threshold && currentIndex < TAB_ORDER.length - 1) {
-      changeTab(TAB_ORDER[currentIndex + 1]);
-    } else if (dragOffset > threshold && currentIndex > 0) {
-      changeTab(TAB_ORDER[currentIndex - 1]);
-    } else {
-      setDragOffset(0);
-    }
-
+    const wasHorizontal = isHorizontalSwipe.current;
     touchStartX.current = null;
     touchStartY.current = null;
     isHorizontalSwipe.current = null;
+
+    if (!wasHorizontal) {
+      setDragOffset(0);
+      return;
+    }
+
+    const currentIndex = TAB_ORDER.indexOf(activeTab);
+    const width = sliderRef.current?.offsetWidth || window.innerWidth;
+    // 指を離す直前およそ0.1秒間の速さ（px/ms）
+    const trail = touchTrail.current;
+    const last = trail[trail.length - 1];
+    const ref = [...trail].reverse().find((p) => last.t - p.t >= 100) || trail[0];
+    const velocity = last && ref && last.t > ref.t ? Math.abs(last.x - ref.x) / (last.t - ref.t) : 0;
+    // 指を離した位置（画面の描画を待たずに、最後に記録した指の位置で判定する）
+    const dx = last ? last.x : dragOffset;
+    // 画面幅の1/4以上動かした、または軽く払った（50px以上・秒速300px以上）ら切り替える
+    const committed = Math.abs(dx) > Math.min(width * 0.25, 110) || (velocity > 0.3 && Math.abs(dx) > 50);
+
+    if (committed && dx < 0 && currentIndex < TAB_ORDER.length - 1) {
+      slideToTab(TAB_ORDER[currentIndex + 1], 1);
+    } else if (committed && dx > 0 && currentIndex > 0) {
+      slideToTab(TAB_ORDER[currentIndex - 1], -1);
+    } else {
+      // 払いが足りなければ元の位置へ戻る
+      setSlideAnimating(true);
+      setDragOffset(0);
+      window.setTimeout(() => setSlideAnimating(false), SLIDE_MS);
+    }
   };
 
   useEffect(() => {
@@ -1808,44 +1903,26 @@ function ChecksheetForm() {
       {/* タブナビゲーション */}
       <div className="bg-slate-900 border-b-2 border-slate-800 overflow-x-auto shadow-md">
         <div className="flex px-2 py-2.5 gap-2 min-w-max">
-          {[
-            { key: 'alcohol', label: '📋 基本チェック' },
-            { key: 'drive', label: '🚗 運転日報' },
-            { key: 'fish', label: '🐟 生魚加工' },
-            { key: 'kowari', label: '🔪 小割加工' },
-            { key: 'closing', label: '🌙 退勤前温度' },
-            { key: 'temp', label: '🌡️ 保管庫,売場管理' },
-            { key: 'receiving', label: '📦 荷物受入' },
-          ].map((tab) => (
+          {TAB_ITEMS.map((tab) => (
             <button
               key={tab.key}
               id={`tab-btn-${tab.key}`}
               type="button"
-              onClick={() => changeTab(tab.key as TabType)}
+              onClick={() => selectTab(tab.key)}
               className={`min-h-[3rem] px-4 py-2 text-sm sm:text-base font-black rounded-xl transition-all flex items-center justify-center border-2 ${
                 activeTab === tab.key
                   ? 'bg-blue-600 text-white border-blue-400 shadow-lg scale-[1.02]'
                   : 'bg-slate-900 text-white hover:bg-slate-800 border-slate-700'
               }`}
             >
-              {tab.label}
+              {tab.icon} {tab.name}
             </button>
           ))}
         </div>
       </div>
       </div>
 
-      <div
-        className="max-w-xl mx-auto p-3.5 space-y-6 select-none"
-        style={{
-          transform: `translateX(${dragOffset}px)`,
-          transition: isDragging ? 'none' : 'transform 0.28s cubic-bezier(0.25, 1, 0.5, 1)',
-          willChange: 'transform',
-        }}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-      >
+      <div className="max-w-xl mx-auto p-3.5 space-y-6 select-none">
         {successMsg && (
           <div className="p-4 bg-emerald-950 border-3 border-emerald-400 text-emerald-200 rounded-2xl text-lg sm:text-xl text-center font-black shadow-2xl animate-bounce leading-snug">
             ✅ {successMsg}
@@ -1891,6 +1968,48 @@ function ChecksheetForm() {
             </datalist>
           </div>
 
+          {/* タブごとの記入部分（フリックでこの部分だけが横に動き、隣のタブが続いて見える） */}
+          <div ref={sliderRef} className="relative" onTouchCancel={handleTouchEnd}>
+            {dragOffset !== 0 && (() => {
+              const idx = TAB_ORDER.indexOf(activeTab);
+              const neighbor = dragOffset < 0 ? TAB_ITEMS[idx + 1] : TAB_ITEMS[idx - 1];
+              if (!neighbor) return null;
+              return (
+                <div
+                  aria-hidden
+                  className="absolute top-0 w-full pointer-events-none"
+                  style={{
+                    // 今の画面のすぐ隣（右または左）に並べ、指の動きに合わせて一緒に動かす
+                    left: dragOffset < 0 ? `calc(100% + ${SLIDE_GAP_PX}px)` : `calc(-100% - ${SLIDE_GAP_PX}px)`,
+                    transform: `translateX(${dragOffset}px)`,
+                    transition: slideAnimating ? `transform ${SLIDE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)` : 'none',
+                  }}
+                >
+                  {/* 見え始める側（右から来るときは左端、左から来るときは右端）に名前を寄せて、すぐ読めるようにする */}
+                  <div
+                    className={`bg-slate-900 rounded-3xl border-2 border-slate-700 shadow-xl min-h-[60vh] flex flex-col pt-10 px-5 gap-2 ${
+                      dragOffset < 0 ? 'items-start text-left' : 'items-end text-right'
+                    }`}
+                  >
+                    <span className="text-5xl">{neighbor.icon}</span>
+                    <span className="text-2xl font-black text-white leading-tight">{neighbor.name}</span>
+                    <span className="text-sm font-bold text-slate-400">{dragOffset < 0 ? '次の画面 →' : '← 前の画面'}</span>
+                  </div>
+                </div>
+              );
+            })()}
+            <div
+              className="space-y-6"
+              style={{
+                // 止まっている時は transform を外す（中の時刻変更画面などの表示位置がずれないように）
+                transform: dragOffset !== 0 ? `translateX(${dragOffset}px)` : undefined,
+                opacity: slideOpacity,
+                transition: slideAnimating
+                  ? `transform ${SLIDE_MS}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${SLIDE_MS}ms ease-out`
+                  : 'none',
+                willChange: isDragging || slideAnimating ? 'transform' : undefined,
+              }}
+            >
           {/* 1. 基本チェック */}
           {activeTab === 'alcohol' && (
             <div className="space-y-6">
@@ -3097,6 +3216,8 @@ function ChecksheetForm() {
               </div>
             </div>
           )}
+            </div>
+          </div>
 
           {dialogError && (
             <div className="p-4 bg-red-950 border-2 border-red-500 text-red-100 rounded-xl text-base font-bold flex items-center gap-2">
