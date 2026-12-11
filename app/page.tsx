@@ -98,6 +98,17 @@ const isTempValid = (valStr: string, min: number, max: number): boolean => {
   return !isNaN(n) && n >= min && n <= max;
 };
 
+// 運行記録の窓口（staff_active_drives / staff_last_vehicle_drive）が返す項目
+type DriveRow = {
+  id: string;
+  vehicle_name?: string;
+  staff_name: string;
+  start_meter: number | null;
+  start_at: string;
+  end_meter?: number | null;
+  created_at?: string;
+};
+
 const isNameMatch = (nameA: string, nameB: string): boolean => {
   if (!nameA || !nameB) return false;
   const a = nameA.replace(/[\s ]+/g, '').trim();
@@ -594,11 +605,10 @@ function ChecksheetForm() {
   // 本人の直近14日分の出勤・退勤記録から現在の状態を取得（通信失敗時は null）
   const fetchMyAttendanceState = async (cleanStaff: string) => {
     const lookback = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
-    const { data, error } = await supabase
-      .from('check_alcohol')
-      .select('id, checked_at, notes, staff_name')
-      .gte('checked_at', lookback)
-      .order('checked_at', { ascending: false });
+    const { data, error } = await supabase.rpc('staff_attendance_logs', {
+      p_staff: cleanStaff,
+      p_since: lookback,
+    });
     if (error || !data) return null;
     const mine = (data as AttendanceLog[]).filter((r) => isNameMatch(r.staff_name || '', cleanStaff));
     return getAttendanceState(mine);
@@ -818,15 +828,15 @@ function ChecksheetForm() {
       const now = new Date();
       const searchStart = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
 
-      const { data, error } = await supabase
-        .from('check_alcohol')
-        .select('id, staff_name, notes, checked_at')
-        .gte('checked_at', searchStart);
+      const { data, error } = await supabase.rpc('staff_attendance_logs', {
+        p_staff: clean,
+        p_since: searchStart,
+      });
 
       if (error || !data) return true;
 
-      const hasStartAlcohol = data.some(
-        (r) => isNameMatch(r.staff_name, clean) && r.notes && r.notes.includes('出勤時')
+      const hasStartAlcohol = (data as AttendanceLog[]).some(
+        (r) => isNameMatch(r.staff_name || '', clean) && r.notes && r.notes.includes('出勤時')
       );
 
       if (!hasStartAlcohol) {
@@ -853,16 +863,13 @@ function ChecksheetForm() {
     }
     setFetchingLastMeter(true);
     try {
-      const { data, error } = await supabase
-        .from('check_driving_report')
-        .select('id, staff_name, start_at, start_meter, end_meter, created_at')
-        .eq('vehicle_name', targetVehicle)
-        .order('created_at', { ascending: false })
-        .limit(1);
+      const { data, error } = await supabase.rpc('staff_last_vehicle_drive', {
+        p_vehicle: targetVehicle,
+      });
 
       if (error) throw error;
       if (data && data.length > 0) {
-        const prev = data[0];
+        const prev = (data as DriveRow[])[0];
         const val = prev.end_meter !== null ? Number(prev.end_meter) : Number(prev.start_meter);
         setLastRecordedMeter(val);
         setStartMeter(String(val));
@@ -894,15 +901,13 @@ function ChecksheetForm() {
 
   const fetchActiveDrives = async () => {
     try {
-      const { data, error } = await supabase
-        .from('check_driving_report')
-        .select('*')
-        .is('end_meter', null)
-        .order('start_at', { ascending: false })
-        .limit(50);
+      const { data, error } = await supabase.rpc('staff_active_drives', {
+        p_before: null,
+        p_limit: 50,
+      });
       if (error) throw error;
 
-      const driveList = data || [];
+      const driveList = (data || []) as DriveRow[];
       setActiveDrives(driveList);
 
       if (driveList.length > 0) {
@@ -1163,15 +1168,13 @@ function ChecksheetForm() {
     setSuccessMsg('');
 
     try {
-      const { error } = await supabase
-        .from('check_driving_report')
-        .update({
-          end_at: new Date(driveEnd).toISOString(),
-          end_meter: endM,
-          refuel_liters: refuelLiters ? parseFloat(refuelLiters) : null,
-          notes: driveNotes,
-        })
-        .eq('id', selectedDriveId);
+      const { error } = await supabase.rpc('staff_finish_drive', {
+        p_id: String(selectedDriveId),
+        p_end_at: new Date(driveEnd).toISOString(),
+        p_end_meter: endM,
+        p_refuel_liters: refuelLiters ? parseFloat(refuelLiters) : null,
+        p_notes: driveNotes,
+      });
 
       if (error) throw error;
 
@@ -1263,15 +1266,13 @@ function ChecksheetForm() {
       (activeTab === 'alcohol' && alcoholMode === 'start') ||
       (activeTab === 'drive' && driveMode === 'start')
     ) {
-      const { data: pastDrives, error: pastDriveError } = await supabase
-        .from('check_driving_report')
-        .select('id, vehicle_name, start_meter, start_at, staff_name')
-        .is('end_meter', null)
-        .lt('start_at', startIso)
-        .order('start_at', { ascending: false });
+      const { data: pastDrives, error: pastDriveError } = await supabase.rpc('staff_active_drives', {
+        p_before: startIso,
+        p_limit: 200,
+      });
 
       if (!pastDriveError && pastDrives) {
-        const myUnfinishedDrive = pastDrives.find((d) => isNameMatch(d.staff_name, cleanStaff));
+        const myUnfinishedDrive = (pastDrives as DriveRow[]).find((d) => isNameMatch(d.staff_name, cleanStaff));
         if (myUnfinishedDrive) {
           const driveSlot = getBusinessSlotForDate(myUnfinishedDrive.start_at);
           setUnsettledAlert({
@@ -1524,14 +1525,13 @@ function ChecksheetForm() {
         const now = new Date();
         const searchStart = new Date(now.getTime() - 36 * 60 * 60 * 1000).toISOString();
 
-        const { data: existingRecords, error: checkError } = await supabase
-          .from('check_alcohol')
-          .select('id, checked_at, notes, staff_name')
-          .gte('checked_at', searchStart)
-          .order('checked_at', { ascending: false });
+        const { data: existingRecords, error: checkError } = await supabase.rpc('staff_attendance_logs', {
+          p_staff: cleanChecker,
+          p_since: searchStart,
+        });
 
         if (!checkError && existingRecords) {
-          const checkerLogs = existingRecords.filter((r) => isNameMatch(r.staff_name, cleanChecker));
+          const checkerLogs = (existingRecords as AttendanceLog[]).filter((r) => isNameMatch(r.staff_name || '', cleanChecker));
 
           if (checkerLogs.length > 0) {
             const latestCheckerLog = checkerLogs[0];
